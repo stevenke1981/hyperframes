@@ -95,30 +95,57 @@ implementation file, but do not label it as the project or preview surface.
 ```bash
 npx hyperframes render                                # standard MP4
 npx hyperframes render --output final.mp4             # named output
+npx hyperframes render --composition index-portrait.html --output final-9x16.mp4
 npx hyperframes render --quality draft                # fast iteration
 npx hyperframes render --fps 60 --quality high        # final delivery
 npx hyperframes render --format webm                  # transparent WebM
 npx hyperframes render --docker                       # byte-identical
 ```
 
-| Flag                 | Options               | Default                    | Notes                                                              |
-| -------------------- | --------------------- | -------------------------- | ------------------------------------------------------------------ |
-| `--output`           | path                  | renders/name_timestamp.mp4 | Output path                                                        |
-| `--fps`              | 24, 30, 60            | 30                         | 60fps doubles render time                                          |
-| `--quality`          | draft, standard, high | standard                   | draft for iterating                                                |
-| `--format`           | mp4, webm             | mp4                        | WebM supports transparency                                         |
-| `--workers`          | 1-8 or auto           | auto                       | Each spawns Chrome                                                 |
-| `--docker`           | flag                  | off                        | Reproducible output                                                |
-| `--gpu`              | flag                  | off                        | GPU-accelerated encoding                                           |
-| `--strict`           | flag                  | off                        | Fail on lint errors                                                |
-| `--strict-all`       | flag                  | off                        | Fail on errors AND warnings                                        |
-| `--variables`        | JSON object           | —                          | Override variable values declared in `data-composition-variables`  |
-| `--variables-file`   | path                  | —                          | JSON file with variable values (alternative to `--variables`)      |
-| `--strict-variables` | flag                  | off                        | Fail render on undeclared keys or type mismatches in `--variables` |
+| Flag                 | Options               | Default                    | Notes                                                                                                         |
+| -------------------- | --------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `--output`           | path                  | renders/name_timestamp.mp4 | Output path                                                                                                   |
+| `--fps`              | 24, 30, 60            | 30                         | 60fps doubles render time                                                                                     |
+| `--quality`          | draft, standard, high | standard                   | draft for iterating                                                                                           |
+| `--format`           | mp4, webm             | mp4                        | WebM supports transparency                                                                                    |
+| `--workers`          | 1-8 or auto           | auto                       | Each spawns Chrome                                                                                            |
+| `--docker`           | flag                  | off                        | Reproducible output                                                                                           |
+| `--gpu`              | flag                  | off                        | GPU-accelerated encoding                                                                                      |
+| `--strict`           | flag                  | off                        | Fail on lint errors                                                                                           |
+| `--strict-all`       | flag                  | off                        | Fail on errors AND warnings                                                                                   |
+| `--variables`        | JSON object           | —                          | Override variable values declared in `data-composition-variables`                                             |
+| `--variables-file`   | path                  | —                          | JSON file with variable values (alternative to `--variables`)                                                 |
+| `--strict-variables` | flag                  | off                        | Fail render on undeclared keys or type mismatches in `--variables`                                            |
+| `--composition`      | path                  | index.html                 | Render a specific composition file, useful for a 9:16 companion such as `index-portrait.html`                 |
+| `--resolution`       | preset                | composition size           | Upscale only when the aspect ratio matches (`landscape`, `portrait`, `landscape-4k`, `portrait-4k`, `square`) |
 
 **Quality guidance:** `draft` while iterating, `standard` for review, `high` for final delivery.
 
 **Parametrized renders:** the composition declares its variables on the `<html>` root with **`data-composition-variables`** — a JSON **array of declarations** (`{id, type, label, default}` per entry) that defines the schema. Scripts inside read the resolved values via `window.__hyperframes.getVariables()`. The CLI **`--variables '{"title":"Q4 Report"}'`** is a JSON **object keyed by id** that overrides those declared defaults for one render; missing keys fall through, so the same composition runs unchanged in dev preview and in production. (Sub-comp hosts can also override per-instance with **`data-variable-values`** — same object shape, scoped to one mount of the sub-composition. See the `hyperframes` skill for the full pattern.)
+
+### Dual Aspect Delivery
+
+For project-intro, repo explainer, tutorial, and social deliverables, render both landscape and portrait by default:
+
+```bash
+# 16:9 source composition: data-width="1920" data-height="1080"
+npx hyperframes lint
+npx hyperframes validate --no-contrast
+npx hyperframes inspect --samples 18
+npx hyperframes render --output renders/project-name-16x9.mp4 --quality standard --workers 4
+
+# 9:16 companion composition: data-width="1080" data-height="1920"
+npx hyperframes render --composition index-portrait.html --output renders/project-name-9x16.mp4 --quality standard --workers 4
+```
+
+In HyperFrames v0.6.25, `--composition` is supported by `render`; `lint`, `validate`, and `inspect` operate on `index.html`. To check `index-portrait.html`, copy the project to a temporary QA folder, replace that folder's `index.html` with `index-portrait.html`, then run `lint`, `validate`, and `inspect` in the temporary folder. Do not skip the 9:16 visual inspection. The portrait layout must be redesigned for vertical reading: larger title blocks, narrower line lengths, lower-third captions inside the bottom safe area, and source URL blocks that remain readable.
+
+When final audio/subtitles are mixed with FFmpeg after render, use separate final filenames for each ratio and verify both:
+
+```bash
+ffprobe -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,sample_rate,channels -of json renders/project-name-16x9.mp4
+ffprobe -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,sample_rate,channels -of json renders/project-name-9x16.mp4
+```
 
 ## Asset Preprocessing
 

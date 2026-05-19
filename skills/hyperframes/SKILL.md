@@ -61,6 +61,36 @@ For small edits (fix a color, adjust timing, add one element), skip straight to 
 Before writing ANY composition HTML — verify you have a visual identity from Step 1. If you're reaching for `#333`, `#3b82f6`, or `Roboto`, you skipped it.
 </HARD-GATE>
 
+## Reusable Project-Intro Delivery Rules
+
+When the user asks for a project introduction, research summary, repo explainer, product walk-through, or social video, treat these as default delivery requirements unless they explicitly narrow the scope:
+
+1. **Produce both aspect ratios:** deliver one 16:9 landscape composition/video and one 9:16 portrait composition/video. Author the layout responsively so the portrait version is intentionally redesigned, not a blind crop. If a custom 9:16 composition would add little value, you may convert the 16:9 render into a 9:16 canvas with a blurred background extension above and below the centered foreground. In either path, verify the 9:16 subtitles are not cropped, clipped, or hidden by the canvas edge.
+2. **List project source URLs in the video:** add a visible "Sources" or "Project Links" block near the opening and again near the ending. Include the original URLs provided by the user plus any primary project pages used for research (for example repository, model card, paper, docs, homepage). Keep the URLs readable for at least 5 seconds.
+3. **Keep source URLs in the deliverable notes:** the final response must list the same original source URLs as clickable links.
+4. **Use web or generated assets when useful and allowed:** if the project needs visual material and the user allows internet search, search for official project images, docs screenshots, demo media, or permissive/public-domain assets, then modify them into local production assets. In ChatGPT/Codex environments, if a scene needs a custom illustration, mascot, icon, product metaphor, texture, or transparent cutout, use the built-in image generation capability to create it, optionally requesting a removed/transparent background so it can be composited cleanly. Do not hotlink remote media. Keep originals and processed files under `assets/source/`, and maintain `assets/source/asset-ledger.md` with source URLs or generation prompts, permission notes, changes made, and scenes used. See [references/web-assets.md](references/web-assets.md).
+5. **Use title fitting for slide-like headings:** headline/title elements must avoid a final line that contains only one character. If a title wraps with a one-character orphan line, reduce the title font size until it fits without that orphan; prefer no forced line break. See [references/typography.md](references/typography.md) for the reusable `fitTitleNoOrphans` helper.
+6. **Reserve the subtitle safe band:** keep the bottom 1/8 of the frame free of essential visual content in both aspect ratios. This band is reserved for burned-in subtitles, karaoke captions, and bilingual lower-third text. Do not place source URLs, CTA buttons, screenshots, cards, logos, or important UI details in that area. For 9:16, burn or render subtitles on the final 1080x1920 canvas, not only inside a scaled 16:9 foreground, unless the user explicitly wants that look. See [references/captions.md](references/captions.md) for the reusable safe-band CSS and ASS rules.
+7. **Use progressive subtitles:** subtitles must enter in phrase-sized groups over time. Do not show an entire paragraph or full narration block at once. For bilingual captions, the primary language enters first, then the secondary language follows with a small delay; only one caption group should be active at a time unless the user explicitly asks for transcript-style subtitles.
+8. **Turn conclusions into visual cards:** if the script has "quick takeaways", "summary", "conclusion", "small conclusion", "what to remember", installation recap, or closing recommendations, present them as timed conclusion cards rather than dense paragraphs. Add seconds/frames when needed so each card can enter, hold, and exit cleanly. Prefer 2-4 cards with one idea per card over one crowded summary slide.
+9. **Validate both ratios:** run lint/validate/inspect on the landscape and portrait composition files, then render both final videos. If subtitles, narration, or music are added in post with FFmpeg, validate the rendered final MP4s with `ffprobe` and at least one screenshot from each aspect ratio, including one frame where subtitles and source/conclusion cards are visible.
+
+Recommended file pattern:
+
+```text
+index.html                 # 16:9 landscape, 1920x1080
+variants/index-portrait.html # 9:16 portrait, 1080x1920
+assets/
+  source/
+    original/
+    processed/
+    asset-ledger.md
+subtitles/
+renders/
+  project-name-16x9.mp4
+  project-name-9x16.mp4
+```
+
 ## Layout Before Animation
 
 Position every element where it should be at its **most visible moment** — the frame where it's fully entered, correctly placed, and not yet exiting. Write this as static HTML+CSS first. No GSAP yet.
@@ -364,6 +394,7 @@ If no `design.md` exists, follow [house-style.md](./house-style.md) for aestheti
 - **Custom fonts:** If design.md names a font that isn't built-in, the user must provide `.woff2` files in a `fonts/` directory. If missing, warn before writing HTML. When files exist, add `@font-face` declarations pointing to the local files.
 - Add `crossorigin="anonymous"` to external media
 - For dynamic text overflow, use `window.__hyperframes.fitTextFontSize(text, { maxWidth, fontFamily, fontWeight })`
+- For slide titles and large captions, never leave a wrapped line with only one character. Use `text-wrap: balance`, avoid `<br>`, and apply the `fitTitleNoOrphans` helper from [references/typography.md](references/typography.md) before constructing the GSAP timeline.
 - All files live at the project root alongside `index.html`; sub-compositions use `../`
 
 ## Editing Existing Compositions
@@ -379,6 +410,13 @@ If no `design.md` exists, follow [house-style.md](./house-style.md) for aestheti
 
 - [ ] `npx hyperframes lint` and `npx hyperframes validate` both pass
 - [ ] Design adherence verified if design.md exists
+- [ ] For project-intro/social deliverables, 16:9 and 9:16 composition files exist and both include opening and ending source URL blocks
+- [ ] Any web-sourced visual material is downloaded locally, processed for the video, and recorded in `assets/source/asset-ledger.md`
+- [ ] Slide titles checked for one-character orphan lines and resized where needed
+- [ ] Bottom 1/8 subtitle safe band is reserved; no source block, conclusion card, UI screenshot, or CTA sits behind captions
+- [ ] 9:16 subtitles are checked from final rendered frames; no text is cropped at the bottom, sides, or by a scaled 16:9 foreground
+- [ ] Captions/subtitles enter progressively in short phrase groups; no full paragraph appears all at once
+- [ ] Conclusion/summary beats are rendered as timed visual cards, with enough hold time to read
 
 **Slow (run in parallel while presenting the preview to the user):**
 
@@ -470,6 +508,7 @@ Skip on small edits (fixing a color, adjusting one duration). Run on new composi
 - **[references/audio-reactive.md](references/audio-reactive.md)** — Audio-reactive animation: map frequency bands and amplitude to GSAP properties. Read when visuals should respond to music, voice, or sound.
 - **[references/css-patterns.md](references/css-patterns.md)** — CSS+GSAP marker highlighting: highlight, circle, burst, scribble, sketchout. Deterministic, fully seekable. Read when adding visual emphasis to text.
 - **[references/video-composition.md](references/video-composition.md)** — Video-medium rules: density, color presence, scale, frame composition, design.md as brand not layout. **Always read** — these override web instincts.
+- **[references/web-assets.md](references/web-assets.md)** — Internet-sourced visual assets: source strategy, processing, asset ledger, attribution, and quality gates. Read when the user allows web search for video material or the composition needs screenshots/product imagery.
 - **[references/beat-direction.md](references/beat-direction.md)** — Beat planning: concept, mood, choreography verbs, rhythm templates, transition decisions, depth layers. **Always read for multi-scene compositions.**
 - **[references/typography.md](references/typography.md)** — Typography: font pairing, OpenType features, dark-background adjustments, font discovery script. **Always read** — every composition has text.
 - **[references/motion-principles.md](references/motion-principles.md)** — Motion design principles, image motion treatment, load-bearing GSAP rules. **Always read** — every composition has motion.

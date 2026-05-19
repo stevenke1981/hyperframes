@@ -19,6 +19,89 @@ You know these rules but you violate them. Stop.
 - **Weight contrast must be extreme.** You default to 400 vs 700. Video needs 300 vs 900. The difference must be visible in motion at a glance.
 - **Video sizes, not web sizes.** Body: 20px minimum. Headlines: 60px+. Data labels: 16px. You will try to use 14px. Don't.
 
+## Title Fitting and One-Character Orphans
+
+Slide-like headings and title subtitles must not wrap with a final line that contains only one character. This is especially common in Chinese text when the box is a few pixels too narrow. Prefer shrinking the title over forcing a manual `<br>`.
+
+CSS baseline:
+
+```css
+.slide-title,
+.title-caption {
+  max-width: min(86vw, 1480px);
+  text-wrap: balance;
+  line-height: 0.95;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+```
+
+After assigning text and before constructing GSAP entrance tweens, run a synchronous fit pass:
+
+```js
+function textLinesByRange(el) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const lines = [];
+  const segmenter =
+    "Segmenter" in Intl ? new Intl.Segmenter("zh-Hant", { granularity: "grapheme" }) : null;
+
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const text = node.textContent || "";
+    const pieces = segmenter ? [...segmenter.segment(text)].map((s) => s.segment) : [...text];
+    let offset = 0;
+
+    for (const piece of pieces) {
+      const start = offset;
+      const end = offset + piece.length;
+      offset = end;
+      if (!piece.trim()) continue;
+
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      const rect = range.getBoundingClientRect();
+      range.detach();
+      if (!rect.width && !rect.height) continue;
+
+      const key = Math.round(rect.top);
+      let line = lines.find((item) => Math.abs(item.top - key) <= 2);
+      if (!line) {
+        line = { top: key, text: "" };
+        lines.push(line);
+      }
+      line.text += piece;
+    }
+  }
+
+  return lines.sort((a, b) => a.top - b.top).map((line) => line.text.replace(/\s+/g, ""));
+}
+
+function hasSingleCharacterLine(el) {
+  return textLinesByRange(el).some((line) => [...line].length === 1);
+}
+
+function fitTitleNoOrphans(el, { min = 56, step = 2 } = {}) {
+  const style = getComputedStyle(el);
+  let size = parseFloat(style.fontSize);
+  while (
+    size > min &&
+    (hasSingleCharacterLine(el) ||
+      el.scrollWidth > el.clientWidth ||
+      el.scrollHeight > el.clientHeight)
+  ) {
+    size -= step;
+    el.style.fontSize = `${size}px`;
+  }
+}
+
+document.querySelectorAll(".slide-title, .title-caption").forEach((el) => {
+  fitTitleNoOrphans(el, { min: el.classList.contains("title-caption") ? 34 : 64 });
+});
+```
+
+Run this before `gsap.timeline(...)` so capture sees stable layout. If a title still cannot fit at the minimum, shorten the copy or redesign the title zone; do not leave the one-character orphan.
+
 ## What You Don't Do Without Being Told
 
 - **Tension should mean something.** Don't pattern-match pairings. Ask WHY these two fonts disagree. The pairing should embody the content's contradiction — mechanical vs human, public vs private, institutional vs personal. If you can't articulate the tension, it's arbitrary.
